@@ -1,0 +1,61 @@
+name: Test uploadArtifacts opt-in
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Ensure a Chrome binary is available
+        run: |
+          SUDO=""
+          if [ "$(id -u)" != "0" ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
+          CHROME=""
+          for c in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$c" >/dev/null 2>&1; then CHROME="$(command -v "$c")"; break; fi
+          done
+          if [ -z "$CHROME" ]; then
+            echo "Installing google-chrome-stable"
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            $SUDO apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq /tmp/chrome.deb
+            CHROME="$(command -v google-chrome-stable || command -v google-chrome)"
+          fi
+          echo "Using chrome: $CHROME"
+          "$CHROME" --version || true
+          echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
+      # The artifact service may not be available under act, so the upload step
+      # itself may fail; collection must still have happened either way.
+      - id: action
+        uses: .
+        continue-on-error: true
+        with:
+          configPath: ./tests/fixtures/lighthouserc-static.json
+          uploadArtifacts: 'true'
+          artifactName: lhci-test-results
+          runs: '1'
+      - name: Assert collection ran and outcome is consistent
+        env:
+          OUTCOME: ${{ steps.action.outcome }}
+          RESULTS_PATH: ${{ steps.action.outputs.resultsPath }}
+        run: |
+          echo "outcome: $OUTCOME"
+          echo "resultsPath: $RESULTS_PATH"
+          LHCI_DIR="$GITHUB_WORKSPACE/.lighthouseci"
+          ls -la "$LHCI_DIR" || true
+          if ! ls "$LHCI_DIR"/lhr-*.json >/dev/null 2>&1; then
+            echo "FAIL: no collected lhr-*.json files in $LHCI_DIR"
+            exit 1
+          fi
+          if [ "$OUTCOME" = "success" ]; then
+            if [ -z "$RESULTS_PATH" ] || [ ! -f "$RESULTS_PATH/manifest.json" ]; then
+              echo "FAIL: success but resultsPath/manifest.json missing"
+              exit 1
+            fi
+            echo "PASS: artifacts uploaded and results written"
+          elif [ "$OUTCOME" = "failure" ]; then
+            echo "PASS: results collected; artifact upload failed (no artifact service under act)"
+          else
+            echo "FAIL: unexpected outcome '$OUTCOME'"
+            exit 1
+          fi

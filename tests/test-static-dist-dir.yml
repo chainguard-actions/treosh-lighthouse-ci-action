@@ -1,0 +1,68 @@
+name: Test audit of static dist dir via lighthouserc config
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Ensure a Chrome binary is available
+        run: |
+          SUDO=""
+          if [ "$(id -u)" != "0" ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
+          CHROME=""
+          for c in google-chrome google-chrome-stable chromium chromium-browser; do
+            if command -v "$c" >/dev/null 2>&1; then CHROME="$(command -v "$c")"; break; fi
+          done
+          if [ -z "$CHROME" ]; then
+            echo "Installing google-chrome-stable"
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            $SUDO apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq /tmp/chrome.deb
+            CHROME="$(command -v google-chrome-stable || command -v google-chrome)"
+          fi
+          echo "Using chrome: $CHROME"
+          "$CHROME" --version || true
+          echo "CHROME_PATH=$CHROME" >> "$GITHUB_ENV"
+      - id: action
+        uses: .
+        with:
+          configPath: ./tests/fixtures/lighthouserc-static.json
+          runs: '1'
+      - name: Assert resultsPath output points at LHCI results
+        env:
+          RESULTS_PATH: ${{ steps.action.outputs.resultsPath }}
+        run: |
+          echo "resultsPath: $RESULTS_PATH"
+          if [ -z "$RESULTS_PATH" ]; then
+            echo "FAIL: resultsPath output is empty"
+            exit 1
+          fi
+          case "$RESULTS_PATH" in
+            */.lighthouseci) ;;
+            *) echo "FAIL: resultsPath should end with /.lighthouseci"; exit 1 ;;
+          esac
+          if [ ! -d "$RESULTS_PATH" ]; then
+            echo "FAIL: results directory does not exist"
+            exit 1
+          fi
+          ls -la "$RESULTS_PATH"
+          if [ ! -f "$RESULTS_PATH/manifest.json" ]; then
+            echo "FAIL: manifest.json not found in results"
+            exit 1
+          fi
+          if ! ls "$RESULTS_PATH"/*.report.json >/dev/null 2>&1 && ! ls "$RESULTS_PATH"/*.json | grep -v manifest >/dev/null 2>&1; then
+            echo "FAIL: no Lighthouse report JSON found"
+            exit 1
+          fi
+          echo "PASS"
+      - name: Assert assertionResults output is valid JSON array
+        env:
+          ASSERTIONS: ${{ steps.action.outputs.assertionResults }}
+        run: |
+          echo "assertionResults: $ASSERTIONS"
+          if [ -z "$ASSERTIONS" ]; then
+            echo "PASS: no assertion failures (empty output)"
+            exit 0
+          fi
+          echo "$ASSERTIONS" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s);if(!Array.isArray(v)){console.log("FAIL: not an array");process.exit(1)}console.log("PASS: "+v.length+" assertion result(s)")})'

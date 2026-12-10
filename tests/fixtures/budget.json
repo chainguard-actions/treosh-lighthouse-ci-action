@@ -1,0 +1,11 @@
+[
+  {
+    "path": "/*",
+    "resourceSizes": [
+      { "resourceType": "total", "budget": 100000 }
+    ],
+    "resourceCounts": [
+      { "resourceType": "total", "budget": 1000 }
+    ]
+  }
+]
