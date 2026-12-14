@@ -4,13 +4,13 @@
   "version": "12.6.2",
   "commit_sha": "3e7e23fb74242897f95c0ba9cabad3d0227b9b18",
   "url": "https://github.com/treosh/lighthouse-ci-action",
-  "policy_sha": "d636be7e43ef829af6e853da6b3c7566db9f72fe",
+  "policy_sha": "374911c4be584df24e6da57af2d990570ef0f859",
   "test_policy_sha": "843adf9e4b8f85d0c08b27b9d0b09dd094b54702",
   "test_agent_version": "2",
   "harden_agent_version": "2",
   "node_artifact": {
-    "gcs_uri": "gs://prod-actions-node-artifacts/node-artifacts/treosh/lighthouse-ci-action/12.6.2/sha256-5fc1b792b318a0a64ef33dd9116c097de84b130bb89a4c1f0d31cc902691c757.tar.gz",
-    "sha256": "5fc1b792b318a0a64ef33dd9116c097de84b130bb89a4c1f0d31cc902691c757",
-    "size_bytes": 41311025
+    "gcs_uri": "gs://patch-actions-node-artifacts/node-artifacts/treosh/lighthouse-ci-action/12.6.2/sha256-e16b7ae5c6837e632985813d685c8ac91883db5241ecb646c796df79f96322bf.tar.gz",
+    "sha256": "e16b7ae5c6837e632985813d685c8ac91883db5241ecb646c796df79f96322bf",
+    "size_bytes": 42961377
   }
 }
